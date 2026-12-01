@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - h36s-v0.1.patch
+      - h36s-v02.py
 permissions:
   contents: read
 concurrency:
@@ -29,6 +30,7 @@ jobs:
         run: |
           git apply --check ../h36s-v0.1.patch
           git apply ../h36s-v0.1.patch
+          python3 ../h36s-v02.py
           git diff --stat
       - name: Install Ubuntu cross build dependencies
         working-directory: upstream
@@ -41,8 +43,8 @@ jobs:
       - name: Upload port archive
         uses: actions/upload-artifact@v4
         with:
-          name: YFM-H36S-port-v0.1
-          path: upstream/tmp/pc/YFM-H36S-port-v0.1.zip
+          name: YFM-H36S-port-v0.2
+          path: upstream/tmp/pc/YFM-H36S-port-v0.2.zip
           if-no-files-found: error
       - name: Upload build logs
         if: always()
