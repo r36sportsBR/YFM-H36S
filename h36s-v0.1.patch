@@ -1,0 +1,951 @@
+diff --git a/h36s/INSTALL.txt b/h36s/INSTALL.txt
+new file mode 100644
+index 0000000..11c4305
+--- /dev/null
++++ b/h36s/INSTALL.txt
+@@ -0,0 +1,9 @@
++YFM H36S v0.1 - build experimental, ainda nao validado no aparelho.
++1. Extraia o ZIP compilado em roms/ports/ do cartao do Knulli.
++2. Coloque seu disco USA SLUS-01411, em BIN bruto, em yfm-h36s/game/.
++3. Atualize a lista de jogos e execute Yu-Gi-Oh Forbidden Memories.
++4. Se falhar, nao repita o teste: desligue normalmente se possivel e envie
++   yfm-h36s/YFM-H36S.log e yfm-h36s/YFM-H36S-frames.log (se existir).
++O port nao altera o firmware, nao inclui disco e nao utiliza Vulkan.
++Select + Start por 1 segundo solicita sair. O watchdog de inicializacao nao
++consegue garantir recuperacao se o driver travar no kernel.
+diff --git a/h36s/README.md b/h36s/README.md
+new file mode 100644
+index 0000000..b89b018
+--- /dev/null
++++ b/h36s/README.md
+@@ -0,0 +1,78 @@
++# YFM H36S v0.1 — port experimental por hardware
++
++Este pacote é código-fonte adaptado, **não é um port compilado**. O alvo
++`linux-h36s` reutiliza o backend ARM64 de memória traduzida do projeto original.
++Não há ROM, BIN de PS1 nem binário ARM64 do jogo neste ZIP.
++
++## Alterações
++
++- Linux AArch64, glibc, ABI AAPCS64, Cortex-A53, LLVM 21.1.8 (mesma versão do
++  tradutor de memória do projeto). ELF PIE, sem dependências Android/Darwin.
++- SDL3 3.4.16, com backend experimental `knulli` baseado na interface interna
++  SDL3 offscreen. A SDL2 do Knulli (`/usr/lib/libSDL2-2.0.so.0`, backend `mali`)
++  é carregada com `dlopen`/`RTLD_DEEPBIND` exclusivamente para janela, contexto
++  EGL/GLES e swap. A SDL3 mantém áudio, gamepad e renderização de apresentação.
++- Aceleração PowerVR OpenGL ES 3.x obrigatória, sem fallback de gameplay para
++  rasterização por software. A escala inicial é 2x (saída 640x480, 4:3).
++- Preservação da VRAM original/leituras PS1, decodificação de FMV e composição
++  de interface existentes. Essas rotinas ainda podem usar CPU; não são um
++  fallback para o renderizador de jogo. O GTE e a SPU continuam em CPU.
++- Driver detectado, fases de inicialização e FPS a cada 5 segundos em log.
++- Select + Start por 1s solicita saída. Watchdog inicial opcional (setsid);
++  não consegue recuperar bloqueios do kernel/driver. Não alterar o firmware.
++- Mods/HD inicialmente desativados, sem atualizações pela internet. O código
++  mantém os mods upstream, mas não os compila ou instala nesta primeira versão.
++
++## Compilar no PC (Ubuntu 24.04 x86_64 / WSL2)
++
++Extraia o ZIP em um diretório Linux, preferencialmente no filesystem do WSL
++(ex.: `~/yfm-h36s`), não em `/mnt/c`.
++
++```bash
++cd Yu-Gi-Oh-Forbidden-Memories-Recompiled-master
++bash h36s/install-build-deps.sh
++bash h36s/build.sh 2>&1 | tee h36s-build.log
++```
++
++O instalador de dependências usa sudo e habilita multiarch arm64 no Ubuntu,
++adicionando repositórios oficiais arm64. Use uma instalação WSL dedicada ou
++um ambiente descartável. Não execute este instalador no H36S. O build baixa
++LLVM (arquivo grande) e SDL3 com SHA-256 do upstream. Requer internet no PC,
++espaço livre suficiente (recomenda-se 20 GB) e compilador cross GCC AArch64.
++O sistema alvo usa glibc 2.40; a compilação Ubuntu 24.04 usa glibc 2.39.
++Pode-se indicar um LLVM completo já instalado com `MEMORIES_GUEST_LLVM`.
++
++O build, se terminar, gera `tmp/pc/YFM-H36S-port-v0.1.zip`, com o ELF AArch64,
++SDL3 modificada, launcher Knulli, textos de idiomas e estrutura para o disco.
++O script verifica a arquitetura e versões de símbolos GLIBC; não comprova
++compatibilidade do driver gráfico ou demais bibliotecas do firmware.
++
++## GitHub Actions (alternativa sem WSL)
++
++Coloque o conteúdo desta árvore em um repositório próprio (preferencialmente
++privado). Em Actions, selecione **H36S ARM64 (experimental)** e **Run workflow**.
++O workflow incluído é `.github/workflows/h36s-build.yml`. Baixe o artefato
++`YFM-H36S-port-v0.1` se concluir. Em caso de falha, baixe o artefato
++`YFM-H36S-build-logs`. Não envie arquivos de disco/ROM ao GitHub.
++
++## Instalar após uma compilação bem-sucedida
++
++Extraia o ZIP compilado na pasta `roms/ports/` do SD. Coloque o BIN bruto da sua
++cópia USA do jogo (SLUS-01411) em `yfm-h36s/game/`. Inicie o port uma vez. Envie
++`yfm-h36s/YFM-H36S.log` e `yfm-h36s/YFM-H36S-frames.log` se disponíveis.
++
++## Limitações conhecidas / estado
++
++- A compilação C e o link ARM64 completos ainda não foram executados; faltam
++  LLVM 21.1.8, SDK ARM64 e SDL3 no ambiente de desenvolvimento atual. Scripts
++  foram analisados estaticamente. O workflow é uma receita experimental, não
++  um build comprovado. Podem surgir erros de compilação e dependências.
++- A compatibilidade da ponte SDL2/SDL3 com o backend proprietário `mali` e o
++  suporte real a GLES 3.x/GLSL ES 3.00 continuam sem validação. Se só houver
++  GLES2 funcional, será necessário adaptar o pipeline de texturas inteiras e
++  shaders para GLES2 (ainda hardware); não há fallback automático.
++- Não há confirmação de 60 FPS, compatibilidade de fontes/fontconfig ou áudio,
++  controles, saves, mods ou todos os menus. A meta é estabilidade primeiro.
++- O driver de Vulkan não funciona no diagnóstico disponível; não é utilizado.
++- Não copie o ZIP de fontes para o console. Só o ZIP de port compilado é
++  instalável, e mesmo ele deve ser tratado como experimental.
+diff --git a/h36s/SDL_knulli_bridge.c b/h36s/SDL_knulli_bridge.c
+new file mode 100644
+index 0000000..9f811f1
+--- /dev/null
++++ b/h36s/SDL_knulli_bridge.c
+@@ -0,0 +1,193 @@
++/* Experimental SDL3 video backend for Knulli H36S, derived in structure from
++ * SDL's offscreen backend. Replaces SDL_offscreenvideo.c at build time.
++ * SDL3 handles events, gamepads, audio, rendering and textures; the firmware's
++ * patched SDL2 owns the native PowerVR window and EGL context only.
++ * SDL copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>.
++ * This software is provided 'as-is', without any express or implied warranty.
++ * In no event will the authors be held liable for any damages arising from its use.
++ * Permission is granted to anyone to use this software for any purpose,
++ * including commercial applications, and to alter it and redistribute it freely,
++ * subject to the following restrictions:
++ * 1. The origin of this software must not be misrepresented; you must not
++ *    claim that you wrote the original software. An acknowledgment is appreciated.
++ * 2. Altered source versions must be plainly marked as such, and must not be
++ *    misrepresented as being the original software.
++ * 3. This notice may not be removed or altered from any source distribution.
++ */
++#include "SDL_internal.h"
++#ifdef SDL_VIDEO_DRIVER_OFFSCREEN
++#include "../SDL_sysvideo.h"
++#include "../../events/SDL_windowevents_c.h"
++#include "../../events/SDL_keyboard_c.h"
++#include <dlfcn.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++/* Do not include SDL2 headers: its ABI and symbol names overlap SDL3.
++ * SDL2's public signatures are declared explicitly; glibc DEEPBIND keeps
++ * internal SDL2 calls from accidentally resolving to incompatible SDL3 symbols. */
++struct SDL_VideoData {
++    void *lib;
++    void *native_window;
++    SDL_Window *window;
++    int width, height;
++    bool initialized;
++    int (*Init)(Uint32);
++    void (*Quit)(Uint32);
++    const char *(*Error)(void);
++    int (*Hint)(const char *, const char *, int);
++    const char *(*VideoDriver)(void);
++    int (*DisplayMode)(int, void *);
++    int (*GLAttr)(int, int);
++    int (*GLLoad)(const char *);
++    void (*GLUnload)(void);
++    void *(*GLProc)(const char *);
++    void *(*Create)(const char *, int, int, int, int, Uint32);
++    void (*Destroy)(void *);
++    void (*DrawableSize)(void *, int *, int *);
++    void *(*GLContext)(void *);
++    int (*GLCurrent)(void *, void *);
++    void (*GLDelete)(void *);
++    int (*GLInterval)(int);
++    int (*GLGetInterval)(void);
++    void (*GLSwap)(void *);
++    int (*Poll)(void *);
++};
++struct SDL_WindowData { void *native; };
++typedef struct { Uint32 format; int w,h,refresh; void *driverdata; } SDL2_DisplayMode;
++#define SDL2_VIDEO 0x20u
++#define SDL2_OPENGL 0x02u
++#define SDL2_FULLSCREEN 0x01u
++#define SDL2_QUIT 0x100u
++#define SDL2_WINDOWPOS_UNDEFINED 0x1fff0000
++
++static void mark(const char *s) { fprintf(stderr, "[KNULLI-BRIDGE] %s\n", s); fflush(stderr); }
++static bool failure(SDL_VideoData *d, const char *stage) {
++    return SDL_SetError("Knulli SDL2 %s: %s", stage, d->Error ? d->Error() : "unavailable");
++}
++static bool init(SDL_VideoDevice *dev) {
++    SDL_VideoData *d = dev->internal;
++    SDL2_DisplayMode native;
++    SDL_DisplayMode mode;
++    const char *driver = SDL_getenv("H36S_SDL2_VIDEO");
++    if (!driver || !*driver) driver = "mali";
++    mark("load firmware SDL2");
++    d->lib = dlopen("/usr/lib/libSDL2-2.0.so.0", RTLD_NOW | RTLD_LOCAL | RTLD_DEEPBIND);
++    if (!d->lib) return SDL_SetError("Cannot load firmware SDL2: %s", dlerror());
++#define LOAD(field, symbol) do { *(void **)(&d->field) = dlsym(d->lib, symbol); if (!d->field) return SDL_SetError("Missing SDL2 symbol %s", symbol); } while (0)
++    LOAD(Init,"SDL_InitSubSystem"); LOAD(Quit,"SDL_QuitSubSystem"); LOAD(Error,"SDL_GetError");
++    LOAD(Hint,"SDL_SetHintWithPriority"); LOAD(VideoDriver,"SDL_GetCurrentVideoDriver");
++    LOAD(DisplayMode,"SDL_GetCurrentDisplayMode"); LOAD(GLAttr,"SDL_GL_SetAttribute");
++    LOAD(GLLoad,"SDL_GL_LoadLibrary"); LOAD(GLUnload,"SDL_GL_UnloadLibrary"); LOAD(GLProc,"SDL_GL_GetProcAddress");
++    LOAD(Create,"SDL_CreateWindow"); LOAD(Destroy,"SDL_DestroyWindow"); LOAD(DrawableSize,"SDL_GL_GetDrawableSize");
++    LOAD(GLContext,"SDL_GL_CreateContext"); LOAD(GLCurrent,"SDL_GL_MakeCurrent"); LOAD(GLDelete,"SDL_GL_DeleteContext");
++    LOAD(GLInterval,"SDL_GL_SetSwapInterval"); LOAD(GLGetInterval,"SDL_GL_GetSwapInterval"); LOAD(GLSwap,"SDL_GL_SwapWindow");
++    LOAD(Poll,"SDL_PollEvent");
++#undef LOAD
++    d->Hint("SDL_VIDEODRIVER", driver, 2); /* SDL2 override, independent of SDL3 hints */
++    mark("SDL2 video init begin");
++    if (d->Init(SDL2_VIDEO) < 0) return failure(d,"video init");
++    d->initialized = true;
++    fprintf(stderr,"[KNULLI-BRIDGE] SDL2 video=%s\n",d->VideoDriver()); fflush(stderr);
++    if (d->DisplayMode(0,&native) < 0) return failure(d,"display mode");
++    if (native.w <= 0 || native.h <= 0) return SDL_SetError("Invalid SDL2 display dimensions");
++    d->width=native.w; d->height=native.h;
++    SDL_zero(mode); mode.format=SDL_PIXELFORMAT_XRGB8888; mode.w=d->width; mode.h=d->height;
++    mode.refresh_rate=native.refresh>0?(float)native.refresh:60.0f; mode.pixel_density=1.0f;
++    if (!SDL_AddBasicVideoDisplay(&mode)) return false;
++    mark("SDL2 video init OK");
++    return true;
++}
++static void quit(SDL_VideoDevice *dev) {
++    SDL_VideoData *d=dev->internal;
++    if (d->native_window && d->Destroy) { d->Destroy(d->native_window); d->native_window=NULL; }
++    if (d->initialized) { d->Quit(SDL2_VIDEO); d->initialized=false; }
++    if (d->lib) { dlclose(d->lib); d->lib=NULL; }
++}
++static void free_device(SDL_VideoDevice *dev) { SDL_free(dev->internal); SDL_free(dev); }
++/* Stable SDL2 SDL_GLattr enum values: 0..7 color/depth/stencil,
++ * 15 accelerated, 17/18 version, 20 flags, 21 profile, 22 sharing. */
++static bool attrs(SDL_VideoDevice *dev) {
++    SDL_VideoData *d=dev->internal;
++    const int pairs[][2]={{0,dev->gl_config.red_size},{1,dev->gl_config.green_size},
++        {2,dev->gl_config.blue_size},{3,dev->gl_config.alpha_size},{5,1},{6,dev->gl_config.depth_size},
++        {7,dev->gl_config.stencil_size},{15,1},{17,3},{18,0},{20,0},{21,4},{22,0}};
++    for (size_t i=0;i<SDL_arraysize(pairs);i++) if(d->GLAttr(pairs[i][0],pairs[i][1])<0) return failure(d,"GL attribute");
++    return true;
++}
++static bool load_gl(SDL_VideoDevice *dev,const char *path) {
++    SDL_VideoData *d=dev->internal;
++    mark("SDL2 GL_LoadLibrary begin");
++    if(!attrs(dev)||d->GLLoad(path)<0) return failure(d,"GL_LoadLibrary");
++    if(path) SDL_strlcpy(dev->gl_config.driver_path,path,sizeof(dev->gl_config.driver_path));
++    mark("SDL2 GL_LoadLibrary OK"); return true;
++}
++static void unload_gl(SDL_VideoDevice *dev) { SDL_VideoData *d=dev->internal; if(d->GLUnload) d->GLUnload(); }
++static SDL_FunctionPointer proc(SDL_VideoDevice *dev,const char *name) { return (SDL_FunctionPointer)dev->internal->GLProc(name); }
++static void profile(SDL_VideoDevice *dev,int *mask,int *major,int *minor) { *mask=SDL_GL_CONTEXT_PROFILE_ES;*major=3;*minor=0; }
++static bool window_create(SDL_VideoDevice *dev,SDL_Window *win,SDL_PropertiesID props) {
++    SDL_VideoData *d=dev->internal; (void)props;
++    if(d->native_window) return SDL_SetError("H36S supports one fullscreen window only");
++    if(!(win->flags&SDL_WINDOW_OPENGL)) return SDL_SetError("H36S requires an OpenGL window");
++    if(!attrs(dev)) return false;
++    mark("SDL2 CreateWindow begin");
++    d->native_window=d->Create(win->title?win->title:"Forbidden Memories", SDL2_WINDOWPOS_UNDEFINED, SDL2_WINDOWPOS_UNDEFINED,
++                              d->width,d->height,SDL2_OPENGL|SDL2_FULLSCREEN);
++    if(!d->native_window) return failure(d,"CreateWindow");
++    win->internal=SDL_calloc(1,sizeof(SDL_WindowData));
++    if(!win->internal) { d->Destroy(d->native_window);d->native_window=NULL;return false; }
++    win->internal->native=d->native_window;d->window=win;
++    win->x=win->y=0;win->w=d->width;win->h=d->height;
++    SDL_SetKeyboardFocus(win);
++    mark("SDL2 CreateWindow OK");return true;
++}
++static void window_destroy(SDL_VideoDevice *dev,SDL_Window *win) {
++    SDL_VideoData *d=dev->internal;
++    if(win->internal) { d->Destroy(win->internal->native);SDL_free(win->internal);win->internal=NULL; }
++    if(d->window==win) { d->window=NULL; d->native_window=NULL; }
++}
++static void window_size(SDL_VideoDevice *dev,SDL_Window *win,int *w,int *h) {
++    SDL_VideoData *d=dev->internal;*w=d->width;*h=d->height;
++    if(win->internal) { int a=0,b=0;d->DrawableSize(win->internal->native,&a,&b);if(a>0&&b>0){*w=a;*h=b;} }
++}
++static void resize(SDL_VideoDevice *dev,SDL_Window *win) { SDL_SendWindowEvent(win,SDL_EVENT_WINDOW_RESIZED,dev->internal->width,dev->internal->height); }
++static SDL_FullscreenResult fullscreen(SDL_VideoDevice *dev,SDL_Window *win,SDL_VideoDisplay *display,SDL_FullscreenOp op) {
++    (void)display;(void)op;resize(dev,win);return SDL_FULLSCREEN_SUCCEEDED;
++}
++static bool set_mode(SDL_VideoDevice *dev,SDL_VideoDisplay *display,SDL_DisplayMode *mode) { (void)display;return mode->w==dev->internal->width&&mode->h==dev->internal->height; }
++static void show_window(SDL_VideoDevice *dev,SDL_Window *win) { (void)dev;SDL_SetKeyboardFocus(win); }
++static SDL_GLContext context(SDL_VideoDevice *dev,SDL_Window *win) {
++    SDL_VideoData *d=dev->internal;void *ctx;
++    if(!win->internal||!attrs(dev)) return NULL;
++    mark("SDL2 GL_CreateContext begin");ctx=d->GLContext(win->internal->native);
++    if(!ctx) { failure(d,"GL_CreateContext");return NULL; }
++    mark("SDL2 GL_CreateContext OK");return (SDL_GLContext)ctx;
++}
++static bool current(SDL_VideoDevice *dev,SDL_Window *win,SDL_GLContext ctx) { SDL_VideoData *d=dev->internal;return d->GLCurrent(win&&win->internal?win->internal->native:NULL,(void *)ctx)==0||failure(d,"GL_MakeCurrent"); }
++static bool destroy_context(SDL_VideoDevice *dev,SDL_GLContext ctx) { dev->internal->GLDelete((void *)ctx);return true; }
++static bool swap_interval(SDL_VideoDevice *dev,int interval) { SDL_VideoData *d=dev->internal;return d->GLInterval(interval)==0||failure(d,"GL_SetSwapInterval"); }
++static bool get_interval(SDL_VideoDevice *dev,int *interval) { *interval=dev->internal->GLGetInterval();return true; }
++static bool swap(SDL_VideoDevice *dev,SDL_Window *win) { if(!win->internal)return SDL_SetError("No native window");dev->internal->GLSwap(win->internal->native);return true; }
++static void pump(SDL_VideoDevice *dev) {
++    SDL_VideoData *d=dev->internal;
++    union { Uint64 align; Uint32 type; unsigned char bytes[128]; } e;
++    /* SDL3 owns Linux gamepad polling; do not forward SDL2 joystick events
++     * (different layouts). SDL2 video events are drained to avoid queue growth. */
++    for(int i=0;i<64&&d->Poll(&e);i++) if(e.type==SDL2_QUIT&&d->window) SDL_SendWindowEvent(d->window,SDL_EVENT_WINDOW_CLOSE_REQUESTED,0,0);
++}
++static SDL_VideoDevice *create_device(void) {
++    const char *hint=SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
++    if(!hint||!SDL_strstr(hint,"knulli"))return NULL;
++    SDL_VideoDevice *dev=SDL_calloc(1,sizeof(*dev));if(!dev)return NULL;
++    dev->internal=SDL_calloc(1,sizeof(SDL_VideoData));if(!dev->internal){SDL_free(dev);return NULL;}
++    dev->VideoInit=init;dev->VideoQuit=quit;dev->free=free_device;dev->PumpEvents=pump;
++    dev->device_caps=VIDEO_DEVICE_CAPS_FULLSCREEN_ONLY|VIDEO_DEVICE_CAPS_MODE_SWITCHING_EMULATED;
++    dev->SetDisplayMode=set_mode;dev->CreateSDLWindow=window_create;dev->DestroyWindow=window_destroy;
++    dev->GetWindowSizeInPixels=window_size;dev->SetWindowSize=resize;dev->SetWindowFullscreen=fullscreen;dev->ShowWindow=show_window;
++    dev->GL_LoadLibrary=load_gl;dev->GL_UnloadLibrary=unload_gl;dev->GL_GetProcAddress=proc;dev->GL_DefaultProfileConfig=profile;
++    dev->GL_CreateContext=context;dev->GL_MakeCurrent=current;dev->GL_DestroyContext=destroy_context;
++    dev->GL_SetSwapInterval=swap_interval;dev->GL_GetSwapInterval=get_interval;dev->GL_SwapWindow=swap;
++    return dev;
++}
++VideoBootStrap OFFSCREEN_bootstrap={"knulli","Knulli SDL2/EGL hardware bridge",create_device,NULL,false};
++#endif
+diff --git a/h36s/build.sh b/h36s/build.sh
+new file mode 100755
+index 0000000..d31aa6a
+--- /dev/null
++++ b/h36s/build.sh
+@@ -0,0 +1,68 @@
++#!/usr/bin/env bash
++# Build on Ubuntu 24.04 x86_64 (native Linux or WSL2), not the H36S.
++set -euo pipefail
++cd "$(dirname "$0")/.."
++ROOT="$PWD"
++WORK="$ROOT/tmp/pc/h36s-tools"
++mkdir -p "$WORK"
++export H36S_DEPS="${H36S_DEPS:-$WORK/install}"
++export H36S_GCC_TOOLCHAIN="${H36S_GCC_TOOLCHAIN:-/usr}"
++JOBS="${JOBS:-4}"
++if [[ $(uname -m) != x86_64 ]]; then echo 'Use an x86_64 Ubuntu 24.04 build host.' >&2; exit 1; fi
++for cmd in python3 curl cmake ninja aarch64-linux-gnu-gcc aarch64-linux-gnu-readelf sha256sum tar c++ zip; do
++  command -v "$cmd" >/dev/null || { echo "Missing: $cmd. See h36s/README.md" >&2; exit 1; }
++done
++fetch() {
++  local url="$1" sha="$2" output="$3"
++  if [[ ! -f "$output" ]] || ! echo "$sha  $output" | sha256sum -c --status; then
++    rm -f "$output.part"
++    curl --fail --location --retry 3 -o "$output.part" "$url"
++    echo "$sha  $output.part" | sha256sum -c
++    mv "$output.part" "$output"
++  fi
++}
++if [[ -z ${MEMORIES_GUEST_LLVM:-} ]]; then
++  read -r llvm_archive llvm_url llvm_sha < <(python3 -c 'import json; c=json.load(open("tools/pc/linux_toolchain.json"));print(c["archive"],c["url"],c["sha256"])')
++  export MEMORIES_GUEST_LLVM="$WORK/${llvm_archive%.tar.xz}"
++  if [[ ! -x "$MEMORIES_GUEST_LLVM/bin/clang" || ! -x "$MEMORIES_GUEST_LLVM/bin/llvm-config" ]]; then
++    fetch "$llvm_url" "$llvm_sha" "$WORK/$llvm_archive"
++    tar -xJf "$WORK/$llvm_archive" -C "$WORK"
++  fi
++fi
++"$MEMORIES_GUEST_LLVM/bin/llvm-config" --version
++SDL_VERSION=3.4.16
++SDL_ARCHIVE="SDL3-$SDL_VERSION.tar.gz"
++SDL_SOURCE="$WORK/SDL3-$SDL_VERSION"
++fetch "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/$SDL_ARCHIVE" \
++  7322236cd12090c3eb40b9728be4d49c76f66ad17d04369584d4ecad5cf77c68 "$WORK/$SDL_ARCHIVE"
++if [[ ! -d "$SDL_SOURCE/src/video/offscreen" ]]; then tar -xzf "$WORK/$SDL_ARCHIVE" -C "$WORK"; fi
++cp h36s/SDL_knulli_bridge.c "$SDL_SOURCE/src/video/offscreen/SDL_offscreenvideo.c"
++cat > "$WORK/cross.cmake" <<'CMAKE'
++set(CMAKE_SYSTEM_NAME Linux)
++set(CMAKE_SYSTEM_PROCESSOR aarch64)
++set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
++set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
++set(CMAKE_C_FLAGS_INIT "-mcpu=cortex-a53 -O2 -D_GNU_SOURCE")
++set(CMAKE_FIND_ROOT_PATH /usr/aarch64-linux-gnu /usr/lib/aarch64-linux-gnu)
++set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
++set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY BOTH)
++set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE BOTH)
++set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
++CMAKE
++export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
++unset PKG_CONFIG_PATH
++cmake -S "$SDL_SOURCE" -B "$WORK/sdl-build" -G Ninja \
++  -DCMAKE_TOOLCHAIN_FILE="$WORK/cross.cmake" -DCMAKE_BUILD_TYPE=Release \
++  -DCMAKE_INSTALL_PREFIX="$H36S_DEPS" -DCMAKE_INSTALL_LIBDIR=lib \
++  -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF \
++  -DSDL_OFFSCREEN=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_OPENGL=OFF \
++  -DSDL_OPENGLES=ON -DSDL_VULKAN=OFF -DSDL_GPU=OFF -DSDL_RENDER_GPU=OFF -DSDL_ALSA=ON \
++  -DSDL_PULSEAUDIO=OFF -DSDL_PIPEWIRE=OFF -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_IBUS=OFF \
++  -DSDL_LIBUDEV=ON
++cmake --build "$WORK/sdl-build" --parallel "$JOBS"
++cmake --install "$WORK/sdl-build"
++# The modified driver must actually be included in the binary.
++strings "$H36S_DEPS/lib/libSDL3.so" | grep -F 'Knulli SDL2/EGL hardware bridge' > /dev/null
++python3 tools/pc/build.py --target linux-h36s --jobs "$JOBS" --release
++export H36S_SDL_SOURCE="$SDL_SOURCE"
++bash h36s/package.sh
+diff --git a/h36s/install-build-deps.sh b/h36s/install-build-deps.sh
+new file mode 100755
+index 0000000..d3569ab
+--- /dev/null
++++ b/h36s/install-build-deps.sh
+@@ -0,0 +1,27 @@
++#!/usr/bin/env bash
++# Ubuntu 24.04 amd64 only. Adds an ARM64 apt source without replacing existing ones.
++set -euo pipefail
++. /etc/os-release
++[[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && $(uname -m) == x86_64 ]] || { echo 'Requires Ubuntu 24.04 x86_64' >&2; exit 1; }
++# Existing Ubuntu sources must be constrained to amd64 before multiarch.
++# On standard Ubuntu 24.04 deb822 sources, add Architectures to ubuntu.sources
++# if absent, preserving all other content. Backup before changing.
++if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]] && ! grep -q '^Architectures:' /etc/apt/sources.list.d/ubuntu.sources; then
++  sudo cp /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources.h36s-backup
++  sudo sed -i '/^Types:/a Architectures: amd64' /etc/apt/sources.list.d/ubuntu.sources
++fi
++sudo dpkg --add-architecture arm64
++cat <<'APT' | sudo tee /etc/apt/sources.list.d/h36s-arm64.sources >/dev/null
++Types: deb
++URIs: http://ports.ubuntu.com/ubuntu-ports/
++Suites: noble noble-updates noble-security
++Components: main universe restricted multiverse
++Architectures: arm64
++Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
++APT
++sudo apt-get update
++sudo apt-get install -y --no-install-recommends build-essential git python3 curl cmake ninja-build pkg-config zip xz-utils \
++  gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross \
++  zlib1g-dev libzstd-dev libxml2-dev \
++  libgles-dev:arm64 libegl-dev:arm64 libasound2-dev:arm64 libudev-dev:arm64 \
++  libfreetype-dev:arm64 libfontconfig-dev:arm64 libpng-dev:arm64 zlib1g-dev:arm64
+diff --git a/h36s/launcher.sh b/h36s/launcher.sh
+new file mode 100755
+index 0000000..69dd68c
+--- /dev/null
++++ b/h36s/launcher.sh
+@@ -0,0 +1,56 @@
++#!/bin/sh
++# Knulli launch script; no firmware changes, no network.
++HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
++BASE="$HERE/yfm-h36s"
++LOG="$BASE/YFM-H36S.log"
++mkdir -p "$BASE" "$BASE/user" || exit 1
++[ ! -f "$LOG" ] || mv -f "$LOG" "$LOG.previous"
++exec >>"$LOG" 2>&1
++printf '[H36S] launcher %s\n' "$(date)"
++uname -a
++cd "$BASE" || exit 1
++if [ ! -f ./memories-h36s ]; then echo 'Game binary missing'; exit 1; fi
++DISC=""
++for f in "$BASE"/game/*.bin "$BASE"/game/*.BIN; do [ ! -f "$f" ] || { DISC="$f"; break; }; done
++if [ -z "$DISC" ]; then echo 'Missing USA SLUS-01411 raw .bin in yfm-h36s/game/'; exit 1; fi
++chmod +x ./memories-h36s 2>/dev/null || true
++export LD_LIBRARY_PATH="$BASE/lib:/usr/lib:/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
++export MEMORIES_PROGRAM_DIR="$BASE" MEMORIES_USER_DIR="$BASE/user" MEMORIES_DISC="$DISC"
++export MEMORIES_NO_UPDATE_CHECK=1 MEMORIES_MODS=0 MEMORIES_GLES=1 MEMORIES_GL_PICTURE=1
++export MEMORIES_INTERNAL_SCALE=2 MEMORIES_SCALE=2 MEMORIES_FULLSCREEN=1 MEMORIES_ASPECT=0
++export MEMORIES_FILTER=1 MEMORIES_FPS=60 MEMORIES_SHOW_HUD=1 MEMORIES_HD_TEXT=0
++export MEMORIES_TRACE=frames,window,input MEMORIES_LOG="$BASE/YFM-H36S-frames.log"
++export SDL_VIDEO_DRIVER=knulli H36S_SDL2_VIDEO=mali SDL_RENDER_DRIVER=opengles2
++# Pass the already identified controller mapping from the firmware to SDL3.
++if [ -n "${SDL_GAMECONTROLLERCONFIG:-}" ]; then export SDL_GAMECONTROLLERCONFIG; fi
++# Avoid the desktop file picker, dummy driver and headless execution.
++unset MEMORIES_HEADLESS LIBGL_ALWAYS_SOFTWARE SDL_VIDEODRIVER
++printf '[H36S] disc=%s\n' "$DISC"
++# Monitor remains enabled upstream. SIGTERM can interrupt userspace hangs,
++# but no userspace timeout can guarantee recovery from a kernel-driver hang.
++# Separate process group, so the startup watchdog can terminate the monitor
++# and the game together if they are blocked in userspace before any frame.
++if command -v setsid >/dev/null 2>&1; then
++    setsid ./memories-h36s &
++    game=$!
++    (
++        sleep 120
++        if kill -0 "$game" 2>/dev/null && ! grep -q 'first frame presented' "$LOG"; then
++            echo '[H36S] startup watchdog: no frame in 120s, stopping process group'
++            kill -TERM -- "-$game" 2>/dev/null || true
++            sleep 3
++            kill -KILL -- "-$game" 2>/dev/null || true
++        fi
++    ) &
++    watchdog=$!
++    trap 'kill -TERM -- "-$game" 2>/dev/null; kill "$watchdog" 2>/dev/null' INT TERM HUP
++    wait "$game"
++    RC=$?
++    kill "$watchdog" 2>/dev/null || true
++    wait "$watchdog" 2>/dev/null || true
++else
++    ./memories-h36s
++    RC=$?
++fi
++printf '[H36S] exit=%s\n' "$RC"
++exit "$RC"
+diff --git a/h36s/package.sh b/h36s/package.sh
+new file mode 100755
+index 0000000..745779b
+--- /dev/null
++++ b/h36s/package.sh
+@@ -0,0 +1,37 @@
++#!/usr/bin/env bash
++set -euo pipefail
++cd "$(dirname "$0")/.."
++: "${H36S_DEPS:?Set H36S_DEPS to compiled SDL3 prefix}"
++BIN="$PWD/tmp/pc/h36s/memories-h36s"
++[[ -x "$BIN" ]] || { echo 'Executable missing; build did not finish.' >&2; exit 1; }
++readelf -h "$BIN" | grep -q 'AArch64'
++OUT="$PWD/tmp/pc/h36s-package"
++mkdir -p "$OUT/yfm-h36s/lib" "$OUT/yfm-h36s/game"
++cp "$BIN" "$OUT/yfm-h36s/memories-h36s"
++# Only bundle the new SDL3 library. Preserve firmware's EGL/GLES and SDL2.
++# Copy the actual ELF under its SONAME (FAT/exFAT does not support symlinks).
++SONAME=$(readelf -d "$H36S_DEPS/lib/libSDL3.so" | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')
++[[ "$SONAME" == libSDL3.so* ]]
++cp -L "$H36S_DEPS/lib/libSDL3.so" "$OUT/yfm-h36s/lib/$SONAME"
++cp -r languages "$OUT/yfm-h36s/"
++cp LICENSE "$OUT/yfm-h36s/LICENSE"
++if [[ -n ${H36S_SDL_SOURCE:-} && -f "$H36S_SDL_SOURCE/LICENSE.txt" ]]; then
++  cp "$H36S_SDL_SOURCE/LICENSE.txt" "$OUT/yfm-h36s/SDL-LICENSE.txt"
++fi
++cp h36s/SDL_knulli_bridge.c "$OUT/yfm-h36s/SDL_knulli_bridge.c"
++cp h36s/launcher.sh "$OUT/Yu-Gi-Oh Forbidden Memories.sh"
++cp h36s/INSTALL.txt "$OUT/LEIA-ME.txt"
++chmod +x "$OUT/Yu-Gi-Oh Forbidden Memories.sh" "$OUT/yfm-h36s/memories-h36s"
++{ readelf -h "$BIN"; readelf -l "$BIN" | grep 'interpreter'; readelf -d "$BIN"; readelf -d "$OUT/yfm-h36s/lib/$SONAME"; readelf --version-info "$BIN"; readelf --version-info "$OUT/yfm-h36s/lib/$SONAME"; } > "$OUT/yfm-h36s/build-elf.txt"
++# No binaries linked to a glibc newer than the firmware's 2.40.
++python3 - "$OUT/yfm-h36s/build-elf.txt" <<'PY'
++import re,sys
++s=open(sys.argv[1]).read()
++versions=[tuple(map(int,v.split('.'))) for v in re.findall(r'GLIBC_(\d+(?:\.\d+)+)',s)]
++if any(v>(2,40) for v in versions): raise SystemExit('GLIBC dependency newer than 2.40')
++print('ELF AArch64; highest GLIBC:', max(versions,default=()))
++PY
++ZIP="$PWD/tmp/pc/YFM-H36S-port-v0.1.zip"
++rm -f "$ZIP"
++(cd "$OUT" && zip -qr "$ZIP" .)
++echo "Port archive: tmp/pc/YFM-H36S-port-v0.1.zip"
+diff --git a/src/pc/platform/platform_common.c b/src/pc/platform/platform_common.c
+index f44b35f..062fe9d 100644
+--- a/src/pc/platform/platform_common.c
++++ b/src/pc/platform/platform_common.c
+@@ -460,7 +460,13 @@ void Platform_SetClockRate(int percent)
+ int Platform_ClockRate(void) { return rate; }
+ 
+ #ifndef __ANDROID__ /* android.c: GLES only */
+-int Platform_HasDesktopGL(void) { return 1; }
++int Platform_HasDesktopGL(void) {
++#ifdef MEMORIES_H36S
++    return 0;
++#else
++    return 1;
++#endif
++}
+ int Platform_GuestMemoryHelp(char *why, size_t size)
+ {
+     (void)why;
+diff --git a/src/pc/platform/sdl.c b/src/pc/platform/sdl.c
+index 3e54ecc..6f3df1c 100644
+--- a/src/pc/platform/sdl.c
++++ b/src/pc/platform/sdl.c
+@@ -1440,6 +1440,16 @@ void Gamepad_Poll(unsigned frame)
+     if(now-last_scan>=1000000){scan_gamepads();last_scan=now;}
+     for(int i=0;i<CONTROLS_DEVICES;i++) if(pads[i]) {
+         if(!SDL_GamepadConnected(pads[i])){close_gamepad(SDL_GetGamepadID(pads[i]));continue;}
++#ifdef MEMORIES_H36S
++        { /* Select + Start held for one second exits without a keyboard. */
++            static uint64_t held_since[CONTROLS_DEVICES];
++            if (SDL_GetGamepadButton(pads[i], SDL_GAMEPAD_BUTTON_BACK) &&
++                SDL_GetGamepadButton(pads[i], SDL_GAMEPAD_BUTTON_START)) {
++                if (!held_since[i]) held_since[i] = now;
++                if (now - held_since[i] >= 1000000) quit = 1;
++            } else held_since[i] = 0;
++        }
++#endif
+         ControllerDevice *d=ControlsRuntime_Device(i);ControllerSnapshot *snap=&d->snapshot;memset(snap,0,sizeof(*snap));
+         for(int b=1;b<CTRL_BTN_COUNT;b++) if(SDL_GetGamepadButton(pads[i],buttons[b])) {
+             if(b>=CTRL_BTN_DPAD_UP && b<=CTRL_BTN_DPAD_RIGHT) {
+@@ -1814,6 +1824,15 @@ static int es_copy_shown(void)
+  * up, so the software GPU draws the picture again, and the caller shows
+  * another picture this time (0). Given up for good: a device reset starts
+  * again only a pass that was on (reset_renderer). */
++#ifdef MEMORIES_H36S
++static void h36s_gpu_fatal(const char *why)
++{
++    fprintf(stderr, "[H36S] FATAL GPU: %s (SDL: %s)\n", why, SDL_GetError());
++    fflush(stderr);
++    exit(86);
++}
++#endif
++
+ static int es_take_frame(void)
+ {
+     if (test_copy_fail_at == -2) {
+@@ -1828,6 +1847,9 @@ static int es_take_frame(void)
+         es_shown_last = es_copy_shown();
+     }
+     if (!es_shown_last) {
++#ifdef MEMORIES_H36S
++        h36s_gpu_fatal("copy from hardware render target failed");
++#endif
+         fprintf(stderr, "memories-pc: the OpenGL picture cannot be shown; the software GPU draws it\n");
+         es_picture = 0;
+         pass_shown.valid = 0;
+@@ -2017,7 +2039,21 @@ static void show(void)
+     apply_swap_interval();
+     {
+         uint64_t started = phase_start();
++#ifdef MEMORIES_H36S
++        if (!SDL_RenderPresent(renderer)) h36s_gpu_fatal("SDL_RenderPresent failed");
++        {
++            static uint64_t last; static unsigned count;
++            uint64_t now = real_now_us();
++            if (!last) { last = now; fprintf(stderr, "[H36S] first frame presented\n"); fflush(stderr); }
++            count++;
++            if (now - last >= 5000000) {
++                fprintf(stderr, "[H36S] present_fps=%.2f frame=%u\n", count * 1000000.0 / (now - last), current_frame);
++                fflush(stderr); last = now; count = 0;
++            }
++        }
++#else
+         SDL_RenderPresent(renderer);
++#endif
+         phase_end(PHASE_SWAP, started);
+     }
+     if (swap_interval == 1) Platform_NotifyPresent(real_now_us(), 1);
+@@ -2767,6 +2803,18 @@ static void place_window(void)
+ 
+ static void create_window(const char *title)
+ {
++#ifdef MEMORIES_H36S
++    fprintf(stderr, "[H36S] create fullscreen GLES3 window\n"); fflush(stderr);
++    es_wanted = 1;
++    use_gl = 0;
++    ask_for_es3();
++    SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, 1);
++    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
++    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
++    window = SDL_CreateWindow(title, 640, 480, SDL_WINDOW_FULLSCREEN | SDL_WINDOW_OPENGL);
++    if (!window) h36s_gpu_fatal("cannot create native GLES window");
++    return;
++#endif
+     int fitted = fit_scale(scale, 320, 240);
+     const char *gles = getenv("MEMORIES_GLES");
+     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+@@ -2844,8 +2892,21 @@ static void es_open(int start_pass)
+                  SDL_GetRendererName(renderer));
+     LOG(LOG_WINDOW, "OpenGL ES renderer %s, version %s, video %s", glGetString(GL_RENDERER), glGetString(GL_VERSION),
+         SDL_GetCurrentVideoDriver());
++#ifdef MEMORIES_H36S
++    {
++        const char *name = (const char *)glGetString(GL_RENDERER);
++        const char *version = (const char *)glGetString(GL_VERSION);
++        fprintf(stderr, "[H36S] GL_RENDERER=%s GL_VERSION=%s\n", name ? name : "?", version ? version : "?");
++        fflush(stderr);
++        if (!name || !version || !strstr(name, "PowerVR") || !strstr(version, "OpenGL ES 3"))
++            h36s_gpu_fatal("requires a PowerVR OpenGL ES 3.x hardware renderer");
++    }
++#endif
+     es_picture = start_pass ? GlPicture_Init() : 0;
+     es_leave();
++#ifdef MEMORIES_H36S
++    if (start_pass && !es_picture) h36s_gpu_fatal("hardware shaders or integer textures unavailable");
++#endif
+ }
+ 
+ /* The SDL renderer. On the OpenGL ES path SDL's opengles2 in the ES 3.0
+@@ -2865,7 +2926,12 @@ static void open_renderer(int start_pass)
+             SDL_GL_ResetAttributes(); /* else SDL would ask for ES 3.0 again */
+         }
+     }
++#ifdef MEMORIES_H36S
++    if (!renderer || !es_context || (start_pass && !es_picture))
++        h36s_gpu_fatal("hardware renderer initialization failed");
++#else
+     if (!renderer && window && !use_gl) renderer = SDL_CreateRenderer(window, NULL);
++#endif
+ }
+ 
+ /* SDL_EVENT_RENDER_DEVICE_RESET: the GL context was lost while the app was
+@@ -2901,6 +2967,9 @@ static void reset_renderer(void)
+         quit = 1;
+         return;
+     }
++#ifdef MEMORIES_H36S
++    if (!es_picture) h36s_gpu_fatal("GPU context reset could not restore hardware rendering");
++#endif
+     if (!es_picture) { /* off, or not started again: the software GPU draws the picture */
+         es_enter();
+         GlPicture_Stop();
+@@ -3418,6 +3487,9 @@ static const LoadingSink loading_sink = {Platform_ShowLoading, Platform_EndLoadi
+ int Platform_Open(const char *title)
+ {
+     sigset_t previous;
++#ifdef MEMORIES_H36S
++    if (getenv("MEMORIES_HEADLESS")) h36s_gpu_fatal("headless execution is disabled");
++#endif
+     ControlsRuntime_Init();
+     Menu_LoadSettingsWithoutMods(); /* the volume and scale apply with or without a window */
+     /* Without a window the mods are read at once, as ever. With one they wait
+@@ -3436,12 +3508,19 @@ int Platform_Open(const char *title)
+      * cursor/DPI scale from the rest of the desktop. SDL_VIDEODRIVER remains
+      * available for diagnostics and compatibility overrides. */
+     block_signals(&previous);
++#ifdef MEMORIES_H36S
++    SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "knulli", SDL_HINT_OVERRIDE);
++    fprintf(stderr, "[H36S] SDL_Init begin\n"); fflush(stderr);
++#endif
+     SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"); /* pump asks first */
+     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
+         restore_signals(&previous);
+         fprintf(stderr, "memories-pc: SDL: %s; set MEMORIES_HEADLESS=1 to run without a window\n", SDL_GetError());
+         return -1;
+     }
++#ifdef MEMORIES_H36S
++    fprintf(stderr, "[H36S] SDL_Init OK, video=%s\n", SDL_GetCurrentVideoDriver()); fflush(stderr);
++#endif
+     SDL_AddEventWatch(app_event, NULL);
+     create_window(title);
+     /* A software GL renderer cannot present a scaled 4K frame in the 4 ms a
+@@ -3512,6 +3591,8 @@ int Platform_Open(const char *title)
+      * the window's size and mode and the update check are dimmed; Mods and
+      * Controls open as panels inside the window. */
+     Menu_SetPlatformItems(1, 0, 0);
++#elif defined(MEMORIES_H36S)
++    Menu_SetPlatformItems(0, 0, 0); /* one native window, no desktop popups */
+ #endif
+     apply_display_settings();
+     menu_visible = !covers_screen() || Settings_Get(SET_SHOW_MENU_FULLSCREEN);
+diff --git a/src/pc/render/gl_desktop_none.c b/src/pc/render/gl_desktop_none.c
+index 852edeb..dfce236 100644
+--- a/src/pc/render/gl_desktop_none.c
++++ b/src/pc/render/gl_desktop_none.c
+@@ -5,7 +5,7 @@
+  * sdl.c shows the picture through the SDL renderer instead; these only
+  * complete the link. tools/pc/build_game32.py picks this file for Android
+  * builds (ANDROID_BACKEND). */
+-#ifdef __ANDROID__
++#if defined(__ANDROID__) || defined(MEMORIES_H36S)
+ #include "present_pass.h"
+ #include <SDL3/SDL_opengl.h>
+ 
+diff --git a/src/pc/render/overlay_gl.c b/src/pc/render/overlay_gl.c
+index 31a8c5f..dc0c1ff 100644
+--- a/src/pc/render/overlay_gl.c
++++ b/src/pc/render/overlay_gl.c
+@@ -6,7 +6,7 @@
+  * on without looking at them. */
+ #include "overlay_gl.h"
+ #include "pc/mods/mods.h"
+-#if defined(__APPLE__) || defined(__ANDROID__) || defined(SDL_PLATFORM_ANDROID)
++#if defined(__APPLE__) || defined(__ANDROID__) || defined(SDL_PLATFORM_ANDROID) || defined(MEMORIES_H36S)
+ 
+ const struct ModsOverlaySink *OverlayGl_Sink(void) { return NULL; }
+ void OverlayGl_Draw(int win_w, int win_h, int output_w, int output_h)
+diff --git a/src/pc/sdk/libgpu.c b/src/pc/sdk/libgpu.c
+index 5b212df..6864171 100644
+--- a/src/pc/sdk/libgpu.c
++++ b/src/pc/sdk/libgpu.c
+@@ -497,6 +497,18 @@ void Memories_PresentDisplay(void)
+         int at_scale = SoftGpu_Scale();
+         frames_shown++;
+         presenting = 1;
++#ifdef MEMORIES_H36S
++        if (!disp_env.isrgb24) {
++            if (wide || at_scale < 2 || !Platform_PresentPicture(NULL, SOFT_GPU_WIDTH * at_scale,
++                    disp_env.disp.x * at_scale, disp_env.disp.y * at_scale, w * at_scale, h * at_scale, at_scale)) {
++                fprintf(stderr, "[H36S] FATAL: hardware gameplay frame unavailable; software fallback forbidden\n");
++                fflush(stderr);
++                exit(86);
++            }
++        } else {
++            Platform_Present(display_words(w, h), SOFT_GPU_WIDTH, disp_env.disp.x, disp_env.disp.y, w, h, 1);
++        }
++#else
+         if (wide) {
+             present_wide(w, h);
+         } else {
+@@ -507,6 +519,7 @@ void Memories_PresentDisplay(void)
+                              disp_env.isrgb24);
+             }
+         }
++#endif
+         presenting = 0;
+         if (scale_after_present) {
+             Memories_SetInternalScale(scale_after_present);
+diff --git a/tools/pc/build_arm64.py b/tools/pc/build_arm64.py
+index a52cfcf..beb4fcb 100644
+--- a/tools/pc/build_arm64.py
++++ b/tools/pc/build_arm64.py
+@@ -36,6 +36,7 @@ from direct_overlay_bridges import ENTRIES as DIRECT_OVERLAY_ENTRIES
+ import model_gate_port
+ from direct_overlay_bridges import emit_bridge, validate_signature
+ from guest_build import (
++    H36S_SDK,
+     CHECKED_LIBC,
+     HOST_LIBC,
+     darwin_flags,
+@@ -66,12 +67,13 @@ ROOT = Path(__file__).resolve().parents[2]
+ # Set by main(): None on macOS; the NDK's bin folder for Android arm64
+ # (--target android-arm64-translated).
+ ANDROID_BIN = None
++H36S = False
+ NM = "nm"
+ 
+ 
+ def c_symbol(name):
+     """An object-file symbol's C name: Mach-O prefixes an underscore, ELF not."""
+-    if ANDROID_BIN:
++    if ANDROID_BIN or H36S:
+         return name
+     return name[1:] if name.startswith("_") else None
+ 
+@@ -488,7 +490,7 @@ def generate_function_tables(
+     for text in raw_text.values():
+         for name, signature in inspect(text)["signatures"].items():
+             if name in direct_overlay_bridges:
+-                validate_signature(name, signature, aapcs64=ANDROID_BIN is not None)
++                validate_signature(name, signature, aapcs64=(ANDROID_BIN is not None or H36S))
+     stubs = sorted(
+         (
+             all_declarations
+@@ -599,7 +601,7 @@ def generate_mod_exports(
+     )
+     symbols = sorted(set(exports.values()))
+     export_table = "#include <stdint.h>\ntypedef struct { const char *name; void *address; } MemoriesModExport;\n"
+-    prefix = "" if ANDROID_BIN else "_"  # ELF names have no Mach-O underscore
++    prefix = "" if ANDROID_BIN or H36S else "_"  # ELF names have no Mach-O underscore
+     for index, name in enumerate(symbols):
+         export_table += f'extern char ModExport_{index}[] __asm__("{prefix}{name}");\n'
+     references = {name: f"ModExport_{index}" for index, name in enumerate(symbols)}
+@@ -684,6 +686,18 @@ def link_game(
+     )
+     if status:
+         raise SystemExit("Table compilation failed: " + str(build / "logs/tables.log"))
++    if H36S:
++        binary = build / "memories-h36s"
++        command = [cc, *darwin_flags(H36S_SDK), "-fuse-ld=lld", "-pie", "-o", str(binary),
++                   "-Wl,--no-undefined", "-Wl,--build-id=sha1", "-Wl,--export-dynamic",
++                   "-Wl,-rpath,$ORIGIN/lib", "-Wl,-z,noexecstack",
++                   *object_arguments(build, [str(path_for("obj", s, ".o")) for s, g in jobs]),
++                   str(tables_obj), str(export_object), "-L" + str(dependencies / "lib"), "-L/usr/lib/aarch64-linux-gnu",
++                   "-lSDL3", "-lfreetype", "-lfontconfig", "-lpng16", "-lz", "-lGLESv2", "-lm", "-ldl", "-pthread"]
++        (build / "link-command.json").write_text(json.dumps(command, indent=2) + "\n")
++        status = run_logged(command, build / "logs/link.log")
++        print("Link " + ("failed: " + str(build / "logs/link.log") if status else "succeeded: " + str(binary)), flush=True)
++        return status
+     if ANDROID_BIN:
+         # As build_game32.py links the fixed Android game, minus the fixed
+         # image base: the translated game loads wherever the system puts it.
+@@ -768,7 +782,7 @@ def link_game(
+ 
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("--target", choices=("macos", "android-arm64-translated"), default="macos")
++    parser.add_argument("--target", choices=("macos", "android-arm64-translated", "linux-h36s"), default="macos")
+     parser.add_argument("--build", type=Path)
+     parser.add_argument("--jobs", type=int, default=8)
+     parser.add_argument("--compile-only", action="store_true")
+@@ -795,9 +809,23 @@ def main():
+     import sys
+ 
+     sys.argv = [sys.argv[0]]
+-    global ANDROID_BIN, NM
++    global ANDROID_BIN, H36S, NM
++    H36S = args.target == "linux-h36s"
++    if H36S:
++        # The original Linux LLVM cache contains only the IR pass dependencies.
++        # Use a complete, pinned LLVM install, including clang and ARM64 codegen.
++        if not os.environ.get("MEMORIES_GUEST_LLVM") or not os.environ.get("H36S_DEPS"):
++            raise SystemExit("Set MEMORIES_GUEST_LLVM (full LLVM 21.1.8) and H36S_DEPS; see h36s/README.md")
+     llvm = toolchain()
+-    if args.target == "android-arm64-translated":
++    if H36S:
++        cc = str(llvm / "bin/clang")
++        NM = str(llvm / "bin/llvm-nm")
++        dependencies = Path(os.environ["H36S_DEPS"]).resolve()
++        sdk = H36S_SDK
++        for required_file in (Path(cc), Path(NM), dependencies / "include/SDL3/SDL.h", dependencies / "lib/libSDL3.so"):
++            if not required_file.is_file():
++                raise SystemExit("Missing H36S dependency: " + str(required_file))
++    elif args.target == "android-arm64-translated":
+         import build_android_deps
+ 
+         ANDROID_BIN = Path(build_android_deps.llvm_bin())
+@@ -818,7 +846,7 @@ def main():
+     groups = game_sources()
+     target = TARGETS[args.target]
+     natives = native_sources(target)
+-    if ANDROID_BIN:
++    if ANDROID_BIN or H36S:
+         # GLES has no desktop GL presenter (build_game32.py ANDROID_BACKEND);
+         # the loader is libmain.so's own unit.
+         natives = sorted(
+@@ -861,6 +889,8 @@ def main():
+         "-Wno-int-conversion",
+         "-Wno-implicit-function-declaration",
+     ]
++    if H36S:
++        flags += ["-I/usr/include/freetype2", "-I/usr/include/libpng16"]
+     game_extra = ["-include", "src/pc/compat/pgxp_game.h"]
+     if not args.optimize or args.instrument_softgpu:
+         flags.append("-DMEMORIES_INSTRUMENT_SOFTGPU")
+@@ -899,9 +929,12 @@ def main():
+                 hashlib.sha256(path.read_bytes()).hexdigest(),
+             )
+         )
+-    revision = subprocess.check_output(
+-        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+-    ).strip()
++    try:
++        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
++                                           stderr=subprocess.DEVNULL).strip()
++    except (subprocess.CalledProcessError, FileNotFoundError):
++        # ZIP checkouts do not include .git. Keep the identity tied to the exact sources.
++        revision = "archive-" + hashlib.sha256(json.dumps(source_state).encode()).hexdigest()
+     compiler_version = subprocess.check_output(
+         [cc, "--version"], text=True
+     ).splitlines()[0]
+@@ -998,7 +1031,7 @@ def main():
+             version=release_version(),
+             fingerprint=fingerprint_file.read_text().strip(),
+             binary_sha256=hashlib.sha256(
+-                (build / ("libgame.so" if ANDROID_BIN else "memories-arm64")).read_bytes()
++                (build / ("memories-h36s" if H36S else "libgame.so" if ANDROID_BIN else "memories-arm64")).read_bytes()
+             ).hexdigest(),
+         )
+         (build / "build-identity.json").write_text(
+diff --git a/tools/pc/build_config.py b/tools/pc/build_config.py
+index b036ab1..848d744 100644
+--- a/tools/pc/build_config.py
++++ b/tools/pc/build_config.py
+@@ -16,6 +16,11 @@ MACOS_MINIMUM = "11.0"
+ # memory strategy explicit.  In particular, Windows x64 is still the fixed
+ # address G32 build; only macOS ARM64 uses translated guest memory.
+ TARGETS = {
++    "linux-h36s": {
++        "platform": "linux", "architecture": "arm64", "abi": "sysv-lp64",
++        "memory_model": "translated-32", "guest_assembly": "translated-arm64",
++        "driver": "build_arm64.py", "build": "tmp/pc/h36s", "executable": "memories-h36s",
++    },
+     "linux": {
+         "platform": "linux",
+         "architecture": "i386",
+diff --git a/tools/pc/guest_build.py b/tools/pc/guest_build.py
+index 4bedad6..792e05a 100644
+--- a/tools/pc/guest_build.py
++++ b/tools/pc/guest_build.py
+@@ -1,7 +1,10 @@
+ """Shared guest address tables and Darwin compiler flags for games and mods."""
+ 
++import os
+ from build_config import MACOS_MINIMUM, ROOT
+ 
++H36S_SDK = "linux-h36s"
++
+ HOST_LIBC = {
+     "printf",
+     "sprintf",
+@@ -79,6 +82,10 @@ def darwin_flags(sdk):
+     """Target flags: Darwin with an SDK path, Android arm64 when sdk is None
+     (build_arm64.py --target android-arm64-translated). -fsigned-char: MIPS and Darwin's char is
+     signed, Linux AArch64's is not."""
++    if sdk == H36S_SDK:
++        return ["--target=aarch64-linux-gnu", "--gcc-toolchain=" + os.environ.get("H36S_GCC_TOOLCHAIN", "/usr"),
++                "-mcpu=cortex-a53", "-fsigned-char", "-fPIC", "-fno-omit-frame-pointer",
++                "-D_GNU_SOURCE", "-DMEMORIES_H36S"]
+     if sdk is None:
+         # Code mods are ELF objects the game's own loader reads (an app
+         # cannot load a library from its data folder, targetSdk 29+):
+@@ -102,7 +109,7 @@ def guest_frontend_flags(sdk):
+         "-DMEMORIES_TRANSLATED",
+         "-D_LANGUAGE_C",
+         "-DLANGUAGE_C",
+-        *(["-D_DARWIN_C_SOURCE"] if sdk is not None else [
++        *([] if sdk == H36S_SDK else ["-D_DARWIN_C_SOURCE"] if sdk is not None else [
+             "-I" + str(ROOT / "src/pc/compat/android"),
+             "-include", str(ROOT / "src/pc/compat/android/android_compat.h"),
+         ]),
