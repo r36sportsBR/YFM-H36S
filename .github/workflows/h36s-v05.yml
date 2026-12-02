@@ -44,14 +44,16 @@ jobs:
           # Multi-Arch: same packages must use identical versions on amd64/arm64.
           # Include phased updates on this disposable CI runner only.
           printf '%s\n' 'APT::Get::Always-Include-Phased-Updates "true";' 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/99-h36s-ci >/dev/null
-          sed -i 's/libasound2-dev:arm64/libasound2-dev:arm64 libasound2-dev:amd64 libasound2t64:arm64 libasound2t64:amd64/' h36s/install-build-deps.sh
+          # Use the primary Ubuntu archive rather than the lagging regional mirror.
+          sudo sed -i -E 's@https?://[^ /]+\.archive\.ubuntu\.com/ubuntu/?@http://archive.ubuntu.com/ubuntu/@g' /etc/apt/sources.list.d/ubuntu.sources
+          sed -i 's/libasound2-dev:arm64/libasound2-dev:arm64 libasound2-dev:amd64 libasound2t64:arm64 libasound2t64:amd64 libasound2-data/' h36s/install-build-deps.sh
           if ! bash h36s/install-build-deps.sh 2>&1 | tee h36s-deps.log; then
-            apt-cache policy libasound2-dev:amd64 libasound2-dev:arm64 libasound2t64:amd64 libasound2t64:arm64 | tee -a h36s-deps.log
+            apt-cache policy libasound2-dev:amd64 libasound2-dev:arm64 libasound2t64:amd64 libasound2t64:arm64 libasound2-data | tee -a h36s-deps.log
             # If mirrors advertise different candidate versions, find the
-            # latest version available for all four ALSA packages.
+            # latest version available for all five ALSA packages, including shared data.
             version=$(python3 - <<'PY'
           import subprocess, functools
-          packages = ["libasound2-dev:amd64", "libasound2-dev:arm64", "libasound2t64:amd64", "libasound2t64:arm64"]
+          packages = ["libasound2-dev:amd64", "libasound2-dev:arm64", "libasound2t64:amd64", "libasound2t64:arm64", "libasound2-data"]
           versions = []
           for package in packages:
               rows = subprocess.check_output(["apt-cache", "madison", package], text=True).splitlines()
@@ -66,7 +68,7 @@ jobs:
           PY
             )
             echo "Retrying with matching ALSA version: $version" | tee -a h36s-deps.log
-            for p in libasound2-dev:arm64 libasound2-dev:amd64 libasound2t64:arm64 libasound2t64:amd64; do
+            for p in libasound2-dev:arm64 libasound2-dev:amd64 libasound2t64:arm64 libasound2t64:amd64 libasound2-data; do
               sed -i "s/$p/$p=$version/g" h36s/install-build-deps.sh
             done
             sed -i 's/apt-get install -y/apt-get install -y --allow-downgrades/' h36s/install-build-deps.sh
