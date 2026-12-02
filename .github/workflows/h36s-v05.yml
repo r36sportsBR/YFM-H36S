@@ -1,0 +1,66 @@
+name: H36S Stability v0.5
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - h36s-v05.py
+      - .github/workflows/h36s-v05.yml
+permissions:
+  contents: read
+concurrency:
+  group: h36s-v05-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: krystalgamer/Yu-Gi-Oh-Forbidden-Memories-Recompiled
+          ref: a3c2fcafffcb811da6a8618a5e1408fe9ae9faff
+          path: upstream
+          persist-credentials: false
+      - name: Apply H36S source patch
+        working-directory: upstream
+        run: |
+          git apply --check ../h36s-v0.1.patch
+          git apply ../h36s-v0.1.patch
+          python3 ../h36s-v02.py
+          python3 ../h36s-benchmark.py
+          python3 ../h36s-v04.py
+          python3 ../h36s-v05.py
+          bash -n h36s/build.sh h36s/package.sh
+          sh -n h36s/launcher.sh
+          git diff --stat
+      - name: Install Ubuntu cross build dependencies
+        working-directory: upstream
+        run: bash h36s/install-build-deps.sh
+      - name: Build and package (no game data)
+        working-directory: upstream
+        run: |
+          set -o pipefail
+          JOBS=4 bash h36s/build.sh 2>&1 | tee h36s-build.log
+      - name: Upload port archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: YFM-H36S-stability-v0.5
+          path: upstream/tmp/pc/YFM-H36S-stability-v0.5.zip
+          if-no-files-found: error
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: YFM-H36S-v05-build-logs
+          path: |
+            upstream/h36s-build.log
+            upstream/tmp/pc/h36s/logs/
+            upstream/tmp/pc/h36s/summary.json
+            upstream/tmp/pc/h36s/link-command.json
+            upstream/tmp/pc/h36s/build-identity.json
+            upstream/tmp/pc/h36s-tools/sdl-build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: ignore
